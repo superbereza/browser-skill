@@ -22,6 +22,8 @@ auto-managed daemon (Patchright + `connect_over_cdp`).
 - Captcha handling: **deterministic detect → escalate by choice** (optional library →
   agent vision → ask the person → optional service); the agent picks. No bespoke handler.
   [ADR](docs/decisions/2026-06-09-captcha-handling.md)
+- Network recording: **inside the daemon**, context-wide listeners, events pumped
+  between commands. [ADR](docs/decisions/2026-11-29-network-recording-in-daemon.md)
 
 ## Command surface (planned)
 
@@ -32,6 +34,7 @@ auto-managed daemon (Patchright + `connect_over_cdp`).
 `hover <ref>` · `select <ref> <value>` ·
 `new-tab [url]` · `close-tab [idx]` · `upload <ref> <path>` · `download <ref>` ·
 `dialog accept|dismiss [text]` · `wait <sec>|--for <x>` · `eval <js>` ·
+`record start|status|stop` ·
 `captcha status` · `captcha solve [--method auto|click|api]` · `captcha ask-human [--message]`
 
 Targeting ladder on `click`/`type`: `<ref>` → `--selector` → `--offset` → `--at x,y`,

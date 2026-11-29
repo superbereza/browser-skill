@@ -13,10 +13,11 @@ import socket
 import sys
 import time
 
-from . import captcha, driver, protocol
+from . import captcha, driver, protocol, recorder
 from . import snapshot as snap
 
 _ACCEPT_POLL = 30  # seconds; also the idle-check granularity
+_RECORD_POLL = 0.2  # while recording: how often to pump Playwright events
 
 
 def _import_sync_playwright():
@@ -45,6 +46,7 @@ class Daemon:
         self._dialog = None
         self._dialog_policy = "dismiss"
         self._dialog_prompt = None
+        self.rec: recorder.Recorder | None = None
 
     # ---- lifecycle ----------------------------------------------------------
     def start(self) -> None:
@@ -76,6 +78,11 @@ class Daemon:
 
     def _cleanup(self) -> None:
         try:
+            if self.rec:
+                self.rec.stop(self._live_page())
+        except Exception:
+            pass
+        try:
             if self._quit_browser and self.profile_dir:
                 driver.kill_instance(self.profile_dir)  # only our dedicated instance
         except Exception:
@@ -94,13 +101,18 @@ class Daemon:
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         srv.bind(str(protocol.SOCKET_PATH))
         srv.listen(8)
-        srv.settimeout(_ACCEPT_POLL)
         protocol.PID_PATH.write_text(str(os.getpid()))
         try:
             while not self._stop:
+                # A recording needs Playwright events pumped between commands and
+                # keeps the daemon alive past the idle timeout.
+                srv.settimeout(_RECORD_POLL if self.rec else _ACCEPT_POLL)
                 try:
                     conn, _ = srv.accept()
                 except socket.timeout:
+                    if self.rec:
+                        self.rec.pump(self._live_page())
+                        continue
                     if time.time() - self.last > self.idle:
                         break
                     continue
@@ -355,6 +367,33 @@ class Daemon:
         val = self.page.evaluate(a["js"])
         out = val if isinstance(val, str) else json.dumps(val, default=str)
         return {"ok": True, "output": out}
+
+    def _live_page(self):
+        pages = self.context.pages if self.context else []
+        if self.page in pages:
+            return self.page
+        return pages[0] if pages else None
+
+    def _cmd_record(self, a: dict) -> dict:
+        sub = a.get("sub", "status")
+        if sub == "start":
+            if self.rec:
+                return {"ok": False, "error": f"already recording to {self.rec.path}"}
+            self.rec = recorder.Recorder(self.context, a.get("path"), a.get("filter"),
+                                         bool(a.get("all")))
+            return {"ok": True, "output": json.dumps(self.rec.status(), ensure_ascii=False)}
+        if sub == "status":
+            if not self.rec:
+                return {"ok": True, "output": json.dumps({"recording": False})}
+            self.rec.pump(self._live_page())
+            return {"ok": True, "output": json.dumps(self.rec.status(), ensure_ascii=False)}
+        if sub == "stop":
+            if not self.rec:
+                return {"ok": False, "error": "not recording"}
+            out = self.rec.stop(self._live_page())
+            self.rec = None
+            return {"ok": True, "output": json.dumps(out, ensure_ascii=False, indent=1)}
+        return {"ok": False, "error": f"unknown record subcommand: {sub}"}
 
     def _cmd_captcha(self, a: dict) -> dict:
         sub = a.get("sub", "status")

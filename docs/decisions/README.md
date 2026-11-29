@@ -43,3 +43,4 @@ built", not "how do we work on it".
 - [Dedicated profile, not the default one](2026-06-09-dedicated-profile-not-real.md)
   — supersedes [~~the default-profile attach~~](2026-06-09-attach-real-user-profile.md)
 - [Captcha handling — detect, then escalate by choice](2026-06-09-captcha-handling.md)
+- [Network recording inside the daemon](2026-11-29-network-recording-in-daemon.md)

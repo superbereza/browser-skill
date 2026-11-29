@@ -1,6 +1,6 @@
 ---
 name: browser
-description: Operate a real, headed web browser — navigate, read pages as clickable accessibility snapshots, click, type, fill forms, switch tabs, upload and download files, and handle dialogs. Use for any task that needs driving a live browser end to end. A CLI over a persistent Playwright (Patchright) daemon.
+description: Operate a real, headed web browser — navigate, read pages as clickable accessibility snapshots, click, type, fill forms, switch tabs, upload and download files, handle dialogs, and record the network calls a site's frontend makes (to reverse-engineer and automate a web app). Use for any task that needs driving a live browser end to end. A CLI over a persistent Playwright (Patchright) daemon.
 ---
 
 # browser
@@ -62,6 +62,7 @@ Add `--no-snap` when you don't need it (saves tokens).
 | Navigate | `goto <url>` · `back` · `forward` · `reload` |
 | Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
 | Tabs / IO | `new-tab [url]` · `close-tab [idx]` · `upload <ref> <path>` · `download <ref>` |
+| Record | `record start [--filter <url-substr>] [--path FILE] [--all]` · `record status` · `record stop` |
 | Misc | `wait <sec>` · `wait --for <css>` · `eval <js…>` · `dialog [--policy accept\|dismiss]` |
 | Captcha | `captcha status` · `captcha solve [--method auto\|click\|api]` · `captcha ask-human [--message …]` |
 
@@ -137,6 +138,33 @@ for i in ids:
     subprocess.run(["browser", "download", i], check=True)
 PY
 ```
+
+## Recording what the frontend calls
+
+Use when the goal is to **learn a web app's backend API** — "capture how the portal
+works so we can automate it", "which endpoints does this page hit", "record my session".
+
+```bash
+browser launch chrome
+browser record start --filter example.com     # all tabs, incl. ones opened later
+browser new-tab https://app.example.com/login # the person signs in and clicks through
+browser record status                         # requests so far, file path
+browser record stop                           # closes the file, prints top endpoints
+```
+
+- Writes JSONL, one object per request: `t`, `type`, `method`, `url`, `status`; for
+  XHR/fetch (and any non-GET) also `req_headers`, `post`, `resp_headers`, `body`.
+  Top-level navigations come as `{"type":"navigate"}`. Default types are
+  xhr/fetch/document/websocket/eventsource; `--all` adds scripts, images, etc.
+- Default file: `~/.browser-skill/recordings/rec-<stamp>.jsonl`, mode 600.
+- **The file holds live cookies, tokens and personal data.** Keep it out of git and
+  out of chat. Publish only derived material (endpoint lists, field names and types).
+- The person types passwords and one-time codes themselves; the agent never asks
+  for them. Treat the account as read-only unless the person says otherwise.
+- While recording, the daemon stays up past its idle timeout; `record stop` (or
+  `browser stop`) ends it.
+- Typical next step: group by `method + path`, then read bodies to describe each
+  endpoint's request and response shape.
 
 ## Site guides
 

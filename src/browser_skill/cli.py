@@ -21,6 +21,7 @@ Act:       click <ref|--selector CSS|--at x,y> [--offset x,y]
            scroll <down|up|ref> | hover <ref> | select <ref> <value>
 Tabs/IO:   new-tab [url] | close-tab [idx] | upload <ref> <path> | download <ref>
 Misc:      wait <sec> | wait --for <css> | eval <js...> | dialog [--policy accept|dismiss]
+Record:    record start [--filter URL-SUBSTR] [--path FILE] [--all] | record status | record stop
 Captcha:   captcha status | captcha solve [--method auto|click|api] | captcha ask-human [--message M]
 
 Actions print a fresh snapshot by default; pass --no-snap to suppress.
@@ -47,12 +48,13 @@ POSITIONALS = {
     "eval": ["js*"],
     "screenshot": ["path"],
     "captcha": ["sub"],
+    "record": ["sub"],
 }
 
 # flags that consume the next token as their value
 _VALUE_FLAGS = {"selector", "profile", "method", "message", "port", "for",
-                "timeout", "text", "policy", "path", "url"}
-_BOOL_FLAGS = {"no-snap", "instant", "full", "list"}
+                "timeout", "text", "policy", "path", "url", "filter"}
+_BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all"}
 _PAIR_FLAGS = {"at", "offset"}
 
 

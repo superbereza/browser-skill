@@ -31,6 +31,8 @@ The pieces:
 - **Snapshot** — Playwright's `aria_snapshot` plus `[ref=eN]` refs; click/type by
   ref, falling back to CSS selectors, pixel coordinates, and JS.
 - **Profile** — a dedicated profile you sign into once; sessions persist across runs.
+- **Recording** — `browser record start|stop` writes every XHR/fetch the frontend
+  makes (headers and bodies) to JSONL, to learn a web app's API before automating it.
 - **Captcha** — detected deterministically; the agent works through it with the
   vision tools or hands it to you, with an optional solver you can wire up.
 
@@ -58,6 +60,7 @@ Rationale for the non-obvious calls lives in [`docs/decisions/`](docs/decisions/
 - [Built-in `aria_snapshot`, no custom AX filter](docs/decisions/2026-06-09-builtin-aria-snapshot.md)
 - [Dedicated profile](docs/decisions/2026-06-09-dedicated-profile-not-real.md)
 - [Captcha handling](docs/decisions/2026-06-09-captcha-handling.md)
+- [Network recording in the daemon](docs/decisions/2026-11-29-network-recording-in-daemon.md)
 
 ## Status
 
