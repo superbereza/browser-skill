@@ -142,6 +142,8 @@ class Daemon:
             resp = {"ok": False, "error": f"{type(e).__name__}: {e}"}
         try:
             conn.sendall((json.dumps(resp) + "\n").encode())
+        except OSError:
+            pass  # the client gave up (timeout, Ctrl-C); keep serving
         finally:
             conn.close()
 
