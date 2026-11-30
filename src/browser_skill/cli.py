@@ -104,12 +104,29 @@ def _consume(names: list[str], pos: list[str]):
     return out
 
 
+def _daemon_alive() -> bool:
+    try:
+        os.kill(int(protocol.PID_PATH.read_text().strip()), 0)
+        return True
+    except Exception:
+        return False
+
+
 def ensure_daemon() -> None:
     if protocol.SOCKET_PATH.exists():
         try:
             protocol.send_request({"cmd": "ping"}, timeout=3)
             return
         except Exception:
+            # A live daemon may just be busy (one command at a time, or a long
+            # goto): never orphan it by replacing its socket.
+            if _daemon_alive():
+                try:
+                    protocol.send_request({"cmd": "ping"}, timeout=180)
+                    return
+                except Exception:
+                    sys.exit("error: daemon is alive but not answering; "
+                             f"see {protocol.LOG_PATH} (or kill it and retry)")
             try:
                 protocol.SOCKET_PATH.unlink()
             except Exception:

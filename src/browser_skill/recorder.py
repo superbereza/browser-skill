@@ -23,6 +23,8 @@ RECORDINGS_DIR = protocol.CONFIG_DIR / "recordings"
 API_TYPES = {"xhr", "fetch"}
 DEFAULT_TYPES = API_TYPES | {"document", "websocket", "eventsource"}
 MAX_BODY = 4 << 20
+# Content types whose bodies are code/assets, not API data.
+STATIC_TYPES = ("javascript", "text/css", "font/", "image/", "wasm")
 
 
 def _now() -> str:
@@ -86,10 +88,15 @@ class Recorder:
                 page.wait_for_timeout(30)
             except Exception:
                 pass
-        self.drain()
+        self.drain(budget=0.5)
 
-    def drain(self) -> None:
+    def drain(self, budget: float | None = None) -> None:
+        """Write queued requests; with `budget` (seconds) stop early so the
+        daemon's accept loop stays responsive — the rest waits for the next pump."""
+        deadline = time.time() + budget if budget else None
         while self.queue:
+            if deadline and time.time() > deadline:
+                return
             req, failure = self.queue.pop(0)
             try:
                 self._write(self._entry(req, failure))
@@ -113,6 +120,9 @@ class Recorder:
         e["status"] = r.status
         if api:
             e["resp_headers"] = r.all_headers()
+            ctype = e["resp_headers"].get("content-type", "")
+            if any(t in ctype for t in STATIC_TYPES):
+                return e  # a bundle or asset fetched by a service worker
             try:
                 b = r.body()
                 if len(b) <= MAX_BODY:
@@ -144,6 +154,7 @@ class Recorder:
 
     def stop(self, page) -> dict:
         self.pump(page)
+        self.drain()
         for ev, fn in (("requestfinished", self._on_done), ("requestfailed", self._on_failed),
                        ("page", self._hook_page)):
             try:
