@@ -20,7 +20,7 @@ Act:       click <ref|--selector CSS|--at x,y> [--offset x,y]
            type <ref> <text...> [--instant] | press <key>
            scroll <down|up|ref> | hover <ref> | select <ref> <value>
 Tabs/IO:   new-tab [url] | close-tab [idx] | upload <ref> <path> | download <ref>
-Misc:      wait <sec> | wait --for <css> | eval <js...> | dialog [--policy accept|dismiss]
+Misc:      wait <sec> | wait --for <css> | eval <js...> | dialog [--policy accept|dismiss|human|default] [--sticky]
 Record:    record start [--filter URL-SUBSTR] [--path FILE] [--all] | record status | record stop
 Captcha:   captcha status | captcha solve [--method auto|click|api] | captcha ask-human [--message M]
 
@@ -54,7 +54,7 @@ POSITIONALS = {
 # flags that consume the next token as their value
 _VALUE_FLAGS = {"selector", "profile", "method", "message", "port", "for",
                 "timeout", "text", "policy", "path", "url", "filter"}
-_BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all"}
+_BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all", "sticky"}
 _PAIR_FLAGS = {"at", "offset"}
 
 

@@ -18,6 +18,8 @@ from . import snapshot as snap
 
 _ACCEPT_POLL = 30  # seconds; also the idle-check granularity
 _RECORD_POLL = 0.2  # while recording: how often to pump Playwright events
+_IDLE_PUMP = 1.0  # while attached: deliver page events (dialogs, downloads) between commands
+DOWNLOADS_DIR = os.path.expanduser("~/Downloads")
 
 
 def _import_sync_playwright():
@@ -44,8 +46,12 @@ class Daemon:
         self._stop = False
         self._quit_browser = False
         self._dialog = None
-        self._dialog_policy = "dismiss"
+        self._dialog_policy = None   # one-shot policy for the next dialog
+        self._dialog_sticky = None   # accept | dismiss | human, until changed
         self._dialog_prompt = None
+        self._wired: set = set()
+        self._downloads: list = []
+        self._explicit_download = False
         self.rec: recorder.Recorder | None = None
 
     # ---- lifecycle ----------------------------------------------------------
@@ -57,24 +63,69 @@ class Daemon:
         self.browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
         self.context = self.browser.contexts[0] if self.browser.contexts else self.browser.new_context()
         self.page = self.context.pages[0] if self.context.pages else self.context.new_page()
-        self._wire_dialogs(self.page)
+        for p in self.context.pages:
+            self._wire_dialogs(p)
+        self.context.on("page", self._wire_dialogs)
+
+    def _dialog_mode(self) -> str:
+        """One-shot policy, else sticky, else: leave dialogs to the person while
+        a recording runs (they are driving), dismiss otherwise."""
+        return self._dialog_policy or self._dialog_sticky or ("human" if self.rec else "dismiss")
 
     def _wire_dialogs(self, page) -> None:
+        """Wire dialog and download handling on a tab (every tab, once)."""
+        if id(page) in self._wired:
+            return
+        self._wired.add(id(page))
+
         def handler(dialog):
-            self._dialog = {"type": dialog.type, "message": dialog.message}
+            mode = self._dialog_mode()
+            self._dialog = {"type": dialog.type, "message": dialog.message, "handled": mode}
             try:
-                if self._dialog_policy == "accept":
+                if mode == "accept":
                     dialog.accept(self._dialog_prompt or "")
-                else:
+                elif mode == "dismiss":
                     dialog.dismiss()
+                # "human": leave the native dialog open for the person to answer
             except Exception:
                 pass
-            self._dialog_policy = "dismiss"  # one-shot
+            self._dialog_policy = None  # one-shot
             self._dialog_prompt = None
+
+        def on_download(download):
+            if not self._explicit_download:
+                self._downloads.append(download)
         try:
             page.on("dialog", handler)
+            page.on("download", on_download)
         except Exception:
             pass
+
+    def _save_downloads(self) -> None:
+        """Downloads the person starts land in Playwright's temp dir under a UUID
+        name; save each to ~/Downloads under its real name."""
+        while self._downloads:
+            d = self._downloads.pop(0)
+            try:
+                name = d.suggested_filename or "download"
+                dest = os.path.join(DOWNLOADS_DIR, name)
+                stem, ext = os.path.splitext(name)
+                n = 1
+                while os.path.exists(dest):
+                    dest = os.path.join(DOWNLOADS_DIR, f"{stem} ({n}){ext}")
+                    n += 1
+                d.save_as(dest)
+            except Exception:
+                pass
+
+    def _pump(self) -> None:
+        page = self._live_page()
+        if page is not None:
+            try:
+                page.wait_for_timeout(30)
+            except Exception:
+                pass
+        self._save_downloads()
 
     def _cleanup(self) -> None:
         try:
@@ -106,10 +157,12 @@ class Daemon:
             while not self._stop:
                 # A recording needs Playwright events pumped between commands and
                 # keeps the daemon alive past the idle timeout.
-                srv.settimeout(_RECORD_POLL if self.rec else _ACCEPT_POLL)
+                srv.settimeout(_RECORD_POLL if self.rec else (_IDLE_PUMP if self.context else _ACCEPT_POLL))
                 try:
                     conn, _ = srv.accept()
                 except socket.timeout:
+                    if self.context:
+                        self._pump()
                     if self.rec:
                         self.rec.pump(self._live_page())
                         continue
@@ -341,19 +394,35 @@ class Daemon:
         return self._snap_reply(a=a)
 
     def _cmd_download(self, a: dict) -> dict:
-        with self.page.expect_download() as dl:
-            snap.locator_for(self.page, self.refs, a["ref"]).click()
+        self._explicit_download = True
+        try:
+            with self.page.expect_download() as dl:
+                snap.locator_for(self.page, self.refs, a["ref"]).click()
+        finally:
+            self._explicit_download = False
         d = dl.value
         dest = a.get("path") or str(protocol.RUNTIME_DIR / d.suggested_filename)
         d.save_as(dest)
         return self._snap_reply(output=dest, a=a)
 
     def _cmd_dialog(self, a: dict) -> dict:
-        if a.get("policy"):
-            self._dialog_policy = a["policy"]
+        pol = a.get("policy")
+        if pol:
+            if pol == "default":
+                self._dialog_policy = self._dialog_sticky = None
+                return {"ok": True, "output": f"dialogs back to default ({self._dialog_mode()})"}
+            if pol not in ("accept", "dismiss", "human"):
+                return {"ok": False, "error": "policy: accept | dismiss | human | default"}
+            if a.get("sticky"):
+                self._dialog_sticky = pol
+                self._dialog_prompt = a.get("text")
+                return {"ok": True, "output": f"every dialog: {pol} (until `dialog --policy default`)"}
+            self._dialog_policy = pol
             self._dialog_prompt = a.get("text")
-            return {"ok": True, "output": f"next dialog will be {a['policy']}ed"}
-        return {"ok": True, "output": json.dumps(self._dialog or {})}
+            return {"ok": True, "output": f"next dialog: {pol}"}
+        out = dict(self._dialog or {})
+        out["mode"] = self._dialog_mode()
+        return {"ok": True, "output": json.dumps(out, ensure_ascii=False)}
 
     def _cmd_wait(self, a: dict) -> dict:
         if a.get("for"):

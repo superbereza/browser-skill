@@ -109,8 +109,12 @@ class Recorder:
         api = rt in API_TYPES or req.method != "GET"
         if api:
             e["req_headers"] = req.all_headers()
-            if req.post_data:
-                e["post"] = req.post_data
+            try:
+                if req.post_data:
+                    e["post"] = req.post_data
+            except UnicodeDecodeError:  # binary body (file upload, editor save)
+                buf = req.post_data_buffer
+                e["post_bytes"] = len(buf) if buf else 0
         if failure:
             e["error"] = failure
             return e

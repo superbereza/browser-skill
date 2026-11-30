@@ -63,7 +63,7 @@ Add `--no-snap` when you don't need it (saves tokens).
 | Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
 | Tabs / IO | `new-tab [url]` · `close-tab [idx]` · `upload <ref> <path>` · `download <ref>` |
 | Record | `record start [--filter <url-substr>] [--path FILE] [--all]` · `record status` · `record stop` |
-| Misc | `wait <sec>` · `wait --for <css>` · `eval <js…>` · `dialog [--policy accept\|dismiss]` |
+| Misc | `wait <sec>` · `wait --for <css>` · `eval <js…>` · `dialog [--policy accept\|dismiss\|human\|default] [--sticky]` |
 | Captcha | `captcha status` · `captcha solve [--method auto\|click\|api]` · `captcha ask-human [--message …]` |
 
 ### Targeting ladder (when a ref won't do)
@@ -163,8 +163,27 @@ browser record stop                           # closes the file, prints top endp
   for them. Treat the account as read-only unless the person says otherwise.
 - While recording, the daemon stays up past its idle timeout; `record stop` (or
   `browser stop`) ends it.
+- While recording, native `confirm()`/`alert()` dialogs are left to the person
+  (mode `human`): they see the real dialog and answer it. Outside a recording the
+  daemon dismisses them unless told otherwise (see Dialogs).
+- Request bodies that are not text (file uploads, editor saves) are stored as
+  `post_bytes` (length only).
 - Typical next step: group by `method + path`, then read bodies to describe each
   endpoint's request and response shape.
+
+## Dialogs and downloads
+
+- **Dialogs.** Every tab is wired. Default: dismiss (`confirm()` → Cancel), except
+  during a recording, when the person answers. Before the agent clicks something
+  that asks "Are you sure?", run `browser dialog --policy accept` (next dialog only);
+  `--sticky` keeps a policy until `browser dialog --policy default`;
+  `--policy human` leaves dialogs to the person (agent commands on that tab wait
+  until they answer). `browser dialog` shows the last dialog and the current mode.
+  Symptom of the default biting: an OK/Cancel box flashes and the action does not happen.
+- **Downloads** the person starts in the attached browser are saved to
+  `~/Downloads` under their real names (Playwright would otherwise keep them in a
+  temp dir under a UUID with no extension). `browser download <ref>` still saves
+  where you ask.
 
 ## Site guides
 
