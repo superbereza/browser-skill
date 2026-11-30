@@ -60,7 +60,14 @@ class Daemon:
         self._serve()
 
     def _attach(self, port: int) -> None:
-        self.browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+        driver.ensure_window(port)  # a windowless browser refuses CDP attach
+        try:
+            self.browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+        except Exception as e:
+            if "context management" not in str(e):
+                raise
+            driver.ensure_window(port)
+            self.browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
         self.context = self.browser.contexts[0] if self.browser.contexts else self.browser.new_context()
         self.page = self.context.pages[0] if self.context.pages else self.context.new_page()
         for p in self.context.pages:
@@ -216,6 +223,15 @@ class Daemon:
         if cmd == "status":
             return self._cmd_status()
 
+        if self.page is None and self.context is not None:
+            # The last tab was closed (by close-tab or by the person): reuse
+            # another tab or open one instead of failing every command.
+            try:
+                pages = self.context.pages
+                self.page = pages[0] if pages else self.context.new_page()
+                self._wire_dialogs(self.page)
+            except Exception:
+                self.page = None
         if self.page is None:
             return {"ok": False, "error": "not attached — run `launch` first"}
         handler = getattr(self, f"_cmd_{cmd.replace('-', '_')}", None)

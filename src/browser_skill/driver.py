@@ -57,6 +57,27 @@ def ensure_browser(app: str, port: int, profile_dir: str) -> tuple[str, str]:
     raise RuntimeError(f"{app} did not expose debug port :{port} within 30s")
 
 
+def ensure_window(port: int) -> bool:
+    """Make sure the browser has at least one page target.
+
+    On macOS a browser whose last window was closed keeps running with no
+    window; attaching to it over CDP then fails with "Browser context management
+    is not supported". Opening a blank tab through the DevTools HTTP endpoint
+    gives it a window again. Returns True if a tab was opened.
+    """
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=3) as r:
+            import json
+            if any(t.get("type") == "page" for t in json.load(r)):
+                return False
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/json/new?about:blank", method="PUT")
+        urllib.request.urlopen(req, timeout=5).close()
+        time.sleep(0.5)
+        return True
+    except Exception:
+        return False
+
+
 def kill_instance(profile_dir: str) -> None:
     """Close only *our* dedicated instance (matched by its profile dir). Precise —
     leaves the user's main browser untouched."""
