@@ -1,4 +1,4 @@
-"""Browser launch / attach (macOS).
+"""Browser launch / attach (macOS; Linux headless).
 
 We launch a SEPARATE browser instance on a **dedicated profile** (a non-default
 `--user-data-dir`) and attach to it via CDP. This is forced by Chrome/Chromium 136+
@@ -11,7 +11,11 @@ becomes "them" for those sites.
 """
 from __future__ import annotations
 
+import os
+import shlex
+import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 
@@ -31,15 +35,58 @@ def launch_instance(app: str, port: int, profile_dir: str, restore: bool = False
     `open -na` forces a new instance; the distinct `--user-data-dir` keeps it apart
     from the user's running browser (proven to coexist).
     """
-    args = ["open", "-na", app, "--args",
-            f"--remote-debugging-port={port}",
-            "--remote-allow-origins=*",
-            f"--user-data-dir={profile_dir}",
-            "--no-first-run", "--no-default-browser-check"]
+    flags = [f"--remote-debugging-port={port}",
+             "--remote-allow-origins=*",
+             f"--user-data-dir={profile_dir}",
+             "--no-first-run", "--no-default-browser-check"]
     if restore:
-        args.append("--restore-last-session")
-    args.append("about:blank")
+        flags.append("--restore-last-session")
+    # Extra browser flags, e.g. a proxy: BROWSER_SKILL_ARGS="--proxy-server=socks5://127.0.0.1:1080".
+    flags += shlex.split(os.environ.get("BROWSER_SKILL_ARGS", ""))
+    if sys.platform.startswith("linux"):
+        # A server has no `open` and usually no display: run the browser's
+        # executable directly, headless when there is no display, detached so
+        # it outlives the daemon like the macOS instance does.
+        if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+            flags.append("--headless=new")
+        # Ubuntu 23.10+ forbids the user namespaces Chromium's sandbox needs
+        # (AppArmor); Playwright launches it without the sandbox too.
+        flags.append("--no-sandbox")
+        subprocess.Popen([linux_executable(app), *flags, "about:blank"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return
+    args = ["open", "-na", app, "--args", *flags, "about:blank"]
     subprocess.run(args, capture_output=True, text=True, timeout=20)
+
+
+# Executables of the configured app names on Linux.
+_LINUX_NAMES = {
+    "Google Chrome": ["google-chrome", "google-chrome-stable"],
+    "Chromium": ["chromium", "chromium-browser"],
+    "Yandex": ["yandex-browser", "yandex-browser-stable"],
+    "Brave Browser": ["brave-browser", "brave"],
+    "Microsoft Edge": ["microsoft-edge", "microsoft-edge-stable"],
+}
+
+
+def linux_executable(app: str) -> str:
+    """The executable of `app` on Linux: a path as is, a known name found on
+    PATH, else Patchright's own Chromium (installed on first use)."""
+    if os.path.sep in app and os.access(app, os.X_OK):
+        return app
+    for name in _LINUX_NAMES.get(app, [app]):
+        if found := shutil.which(name):
+            return found
+    # Asked in a child process: the daemon may already run Patchright's loop.
+    path = subprocess.run(
+        [sys.executable, "-c", "from patchright.sync_api import sync_playwright\n"
+         "with sync_playwright() as p: print(p.chromium.executable_path)"],
+        check=True, capture_output=True, text=True, timeout=60).stdout.strip()
+    if not os.path.exists(path):
+        subprocess.run([sys.executable, "-m", "patchright", "install", "chromium"],
+                       check=True, capture_output=True, text=True, timeout=600)
+    return path
 
 
 def ensure_browser(app: str, port: int, profile_dir: str) -> tuple[str, str]:

@@ -11,7 +11,7 @@ The same skill is wired for several agents from one source:
 - **Gemini** — reads this file (`gemini-extension.json` → `contextFileName: AGENTS.md`).
 - Full, authoritative usage: [`skills/browser/SKILL.md`](skills/browser/SKILL.md).
 
-Requires `python3` (a venv is bootstrapped on first run) and macOS for `launch`.
+Requires `python3` (a venv is bootstrapped on first run) and macOS or Linux for `launch` (Linux: headless without a display).
 
 ## Invoking the CLI
 
