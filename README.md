@@ -12,7 +12,7 @@ daemon keeps one connection and the page's refs in memory, so commands share sta
 without reconnecting — it starts on first use, stops when idle.
 
 The browser is real and headed, on a dedicated profile you sign into once. Launch
-targets macOS; commands work cross-platform once attached.
+works on macOS and on Linux (headless on a server without a display).
 
 Meant for automating browser tasks you'd otherwise do by hand.
 
@@ -48,7 +48,7 @@ This repo is its own marketplace:
 The first `browser` call bootstraps a venv (Python >=3.10) and installs deps; `browser launch`
 starts a dedicated-profile browser and attaches.
 
-macOS for `launch`. The dedicated profile is signed out on first run — log in once
+macOS or Linux for `launch` (Linux: see the skill's Linux section). The dedicated profile is signed out on first run — log in once
 and sessions persist. Full usage: [`skills/browser/SKILL.md`](skills/browser/SKILL.md).
 
 ## Design notes

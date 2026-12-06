@@ -192,9 +192,32 @@ on the non-obvious bits (URL formulas, async timing, where a `ref` won't click, 
 to dismiss). Currently: `airbnb`, `aviasales`, `chatgpt`. Add one when you learn
 something about a site that the snapshot can't tell you.
 
+## Linux (servers)
+
+`launch` runs the browser's executable directly. Without `DISPLAY`/`WAYLAND_DISPLAY`
+it starts headless; it always adds `--no-sandbox` (Ubuntu 23.10+ AppArmor forbids
+the user namespaces Chromium's sandbox needs; Playwright does the same).
+
+- **Which browser:** a configured name is looked up on PATH (`chromium`,
+  `google-chrome`, …; an absolute path in the config also works). None found →
+  Patchright's own Chromium, downloaded on the first `launch` (~300 MB in
+  `~/.cache/ms-playwright`).
+- **Extra flags:** `BROWSER_SKILL_ARGS="--proxy-server=socks5://127.0.0.1:1080 --lang=ru-RU"`,
+  set for the `launch` that starts the browser. To change flags, `browser quit` first.
+- **No live window:** look with `snapshot`, `text` and `screenshot` (read the PNG).
+- **Headless walls:** a headless browser says `HeadlessChrome` in its User-Agent,
+  and some sites refuse it or answer with a bot page (403). If you hit one, tell the
+  person instead of working around it: a desktop browser (the Mac) is the way there.
+- **Secrets in snapshots:** a snapshot prints the values of text fields, and a
+  password field that is not `type=password` shows the password. Fill secrets from a
+  file in a script (`connect_over_cdp` on the debug port) and do not take a snapshot
+  of that form afterwards.
+- **Stopping:** `browser quit`. Don't `pkill -f <profile path>` from a shell whose
+  own command line contains that path: it kills the shell too.
+
 ## Notes
 
-- macOS only for `launch` (uses `open` to start the browser app).
+- `launch` works on macOS (`open` starts the browser app) and on Linux (see below).
 - We attach to a **dedicated-profile instance** we launch — no separate Chromium is
   downloaded, and the user's main browser is never touched. The default profile can't
   be CDP-attached (a browser-security limit), which is why the profile is dedicated and
