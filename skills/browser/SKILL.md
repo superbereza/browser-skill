@@ -260,4 +260,4 @@ the user namespaces Chromium's sandbox needs; Playwright does the same).
 - A real, headed, logged-in profile is what makes ordinary use behave like an ordinary
   session; Patchright handles the CDP-level details. See `docs/decisions/`.
 - Config: `~/.browser-skill/config.json` (default browser, port, idle minutes,
-  browser registry, captcha solver key). Captcha telemetry: `~/.browser-skill/captcha.log`.
+  browser registry, captcha solver key). Captcha telemetry: `~/.browser-skill/captcha.log` (site host, captcha type and sitekey — never the full URL, which can carry tokens).

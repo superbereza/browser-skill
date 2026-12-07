@@ -2,12 +2,13 @@
 
 Per ADR 2026-06-09-captcha: detection is bounded/deterministic; SOLVING is the
 agent's job (vision tools) with optional library/API fallback. We never auto-solve.
-Every detection is logged for telemetry.
+Every detection is logged for telemetry (host only, never the full URL).
 """
 from __future__ import annotations
 
 import json
 import time
+import urllib.parse
 
 from . import protocol
 
@@ -59,7 +60,10 @@ def _log(info: dict, url: str) -> None:
     try:
         protocol.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         with open(protocol.TELEMETRY_FILE, "a") as f:
-            f.write(json.dumps({"t": int(time.time()), "url": url, **info}) + "\n")
+            # Only the host: paths and queries carry one-time tokens
+            # (e.g. habr's /ident/<token>), and the log is kept forever.
+            host = urllib.parse.urlsplit(url).hostname or ""
+            f.write(json.dumps({"t": int(time.time()), "host": host, **info}) + "\n")
     except Exception:
         pass
 
