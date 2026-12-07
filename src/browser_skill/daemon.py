@@ -254,6 +254,10 @@ class Daemon:
                 r["snapshot"] = text
             except Exception as e:
                 r["snapshot_error"] = str(e)
+        # Tier 1 of the captcha ADR: flag a captcha that wants action; never act.
+        note = captcha.needs_attention(self.page) if self.page is not None else None
+        if note:
+            r["output"] = f"{r['output']}\n{note}" if r.get("output") else note
         return r
 
     # ---- commands -----------------------------------------------------------
@@ -371,12 +375,18 @@ class Daemon:
         return self._snap_reply(a=a)
 
     def _cmd_type(self, a: dict) -> dict:
+        if a.get("focused"):
+            # into whatever has focus (after `click --at`): fields in another
+            # site's frame, e.g. a captcha task, that a ref can't reach
+            text = " ".join(t for t in (a.get("ref"), a.get("text")) if t)
+            self.page.keyboard.type(text, delay=60)
+            return self._snap_reply(a=a)
         if a.get("ref"):
             loc = snap.locator_for(self.page, self.refs, a["ref"])
         elif a.get("selector"):
             loc = self.page.locator(a["selector"])
         else:
-            return {"ok": False, "error": "type needs <ref> | --selector <css>"}
+            return {"ok": False, "error": "type needs <ref> | --selector <css> | --focused"}
         text = a.get("text", "")
         if a.get("instant"):
             loc.fill(text)
@@ -529,6 +539,8 @@ class Daemon:
         sub = a.get("sub", "status")
         if sub == "status":
             return {"ok": True, "output": json.dumps(captcha.detect(self.page))}
+        if sub == "click":
+            return {"ok": True, "output": json.dumps(captcha.click(self.page), ensure_ascii=False)}
         if sub == "ask-human":
             return {"ok": True, "output": json.dumps(captcha.ask_human(self.page, a.get("message")))}
         if sub == "solve":

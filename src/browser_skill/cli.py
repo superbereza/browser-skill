@@ -18,12 +18,12 @@ Session:   launch [name] [--port N] [--profile DIR] | launch --list   (no name: 
 Look:      snapshot | text [ref] | html [ref] | screenshot [path] [--full]
 Navigate:  goto <url> | back | forward | reload
 Act:       click <ref|--selector CSS|--at x,y> [--offset x,y]
-           type <ref> <text...> [--instant] | press <key>
+           type <ref> <text...> [--instant] | type --focused <text...> | press <key>
            scroll <down|up|ref> | hover <ref> | select <ref> <value>
 Tabs/IO:   new-tab [url] | close-tab [idx] | upload <ref> <path> | download <ref>
 Misc:      wait <sec> | wait --for <css> | eval <js...> | dialog [--policy accept|dismiss|human|default] [--sticky]
 Record:    record start [--filter URL-SUBSTR] [--path FILE] [--all] | record status | record stop
-Captcha:   captcha status | captcha solve [--method auto|click|api] | captcha ask-human [--message M]
+Captcha:   captcha status | captcha click | captcha solve [--method auto|click|api] | captcha ask-human [--message M]
 
 Actions print a fresh snapshot by default; pass --no-snap to suppress.
 """
@@ -58,7 +58,7 @@ _VALUE_FLAGS = {"selector", "profile", "method", "message", "port", "for",
                 "timeout", "text", "policy", "path", "url", "filter",
                 "from"}
 _BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all", "sticky",
-               "defaults-only"}
+               "defaults-only", "focused"}
 _PAIR_FLAGS = {"at", "offset"}
 
 
