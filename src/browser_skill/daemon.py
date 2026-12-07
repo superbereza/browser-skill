@@ -259,8 +259,13 @@ class Daemon:
     # ---- commands -----------------------------------------------------------
     def _cmd_launch(self, a: dict) -> dict:
         if a.get("list"):
-            return {"ok": True, "output": "\n".join(self.cfg["browsers"].keys())}
-        name = a.get("name") or protocol.last_browser() or self.cfg["default_browser"]
+            return {"ok": True, "output": "\n".join(
+                f"{n}{'' if driver.is_installed(b['app']) else '  (not installed)'}"
+                for n, b in self.cfg["browsers"].items())}
+        try:
+            name, why = driver.pick_browser(self.cfg, a.get("name"), protocol.last_browser())
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
         b = self.cfg["browsers"].get(name)
         if not b:
             return {"ok": False, "error": f"unknown browser '{name}'. "
@@ -280,7 +285,7 @@ class Daemon:
         action, note = driver.ensure_browser(self.app, port, profile_dir)
         self._attach(port)
         protocol.remember_browser(name)
-        out = f"{action}: {name} — {note}; attached {self.page.url}"
+        out = f"{action}: {name} ({why}) — {note}; attached {self.page.url}"
         if notes:
             out += "\nnew profile set up: " + "; ".join(notes)
         return self._snap_reply(output=out, a=a)
@@ -292,7 +297,7 @@ class Daemon:
         a fresh, set-up one. The browser on it must be closed (`browser quit`)."""
         if a.get("sub") not in ("setup", "reset"):
             return {"ok": False, "error": "usage: profile setup|reset [name] [--from DIR] [--defaults-only]"}
-        name = a.get("name") or protocol.last_browser() or self.cfg["default_browser"]
+        name, _ = driver.pick_browser(self.cfg, a.get("name"), protocol.last_browser())
         b = self.cfg["browsers"].get(name)
         if not b:
             return {"ok": False, "error": f"unknown browser '{name}'"}
