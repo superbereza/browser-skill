@@ -98,11 +98,11 @@ Add `--no-snap` when you don't need it (saves tokens).
 | Session | `launch [name] [--port N] [--profile DIR]` · `profile setup\|reset [name] [--from DIR] [--defaults-only]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
 | Look | `snapshot` · `text [ref]` (innerText) · `html [ref]` · `screenshot [path] [--full]` |
 | Navigate | `goto <url>` · `back` · `forward` · `reload` |
-| Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
+| Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `type --focused <text…>` (after `click --at`) · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
 | Tabs / IO | `new-tab [url]` · `close-tab [idx]` · `upload <ref> <path>` · `download <ref>` |
 | Record | `record start [--filter <url-substr>] [--path FILE] [--all]` · `record status` · `record stop` |
 | Misc | `wait <sec>` · `wait --for <css>` · `eval <js…>` · `dialog [--policy accept\|dismiss\|human\|default] [--sticky]` |
-| Captcha | `captcha status` · `captcha solve [--method auto\|click\|api]` · `captcha ask-human [--message …]` |
+| Captcha | `captcha status` · `captcha click` · `captcha solve [--method auto\|click\|api]` · `captcha ask-human [--message …]` |
 
 ### Targeting ladder (when a ref won't do)
 
@@ -130,14 +130,37 @@ browser click --at "$xy"
 
 ## Captcha
 
-On a real browser at human pace, captchas are rare. When one appears, the ladder is
-**your choice** — pick by what's convenient:
+**You are told when one wants action.** After `goto`, `click`, `reload`, `tab` and
+other actions the reply gets a line like
+`captcha: yandex_smartcaptcha checkbox shown — browser captcha click to tick it`.
+No line → nothing to do (an *invisible* captcha only checks on submit).
 
-1. `captcha status` — detect + classify (type, sitekey).
-2. **Solve it yourself** with the vision tools: `screenshot`, then `click --at x,y`.
-3. **Ask the person** — `captcha ask-human` brings the window to front so they can
-   solve it in the visible browser. Often the simplest: *ask first if that's
-   convenient* before spending effort or credits.
+`captcha status` → `{present, type, state, sitekey}`; `state` is one of:
+
+| state | means | do |
+|---|---|---|
+| `invisible` | only the widget's script / "Политика обработки данных" badge | nothing; submit the form as usual |
+| `checkbox` | a visible "I'm not a robot" checkbox | `captcha click` |
+| `challenge` | a task popup (text from a picture, pictures, puzzle) | solve it from a `screenshot` (below), or ask the person |
+| `passed` | the page holds the captcha's token | go on |
+
+The ladder — **your choice**, and ask the person first if they're around:
+
+1. **`captcha click`** ticks the checkbox with a real mouse move and click **at its
+   coordinates** (found inside the widget's frame, not guessed), then waits for the
+   verdict: `passed`, or `challenge` when a task came up.
+2. **A task: solve it from a screenshot, by coordinates.** Refs often fail inside a
+   captcha's frame ("element is outside of the viewport"), so:
+   ```bash
+   browser screenshot                    # read the task; CSS px = image px / devicePixelRatio
+   browser click --at 642,675            # into the answer field
+   browser type --focused "the words"    # types into the focused field
+   browser click --at 716,747            # its Submit
+   browser captcha status                # passed?
+   ```
+   Distorted text is easy to misread; on "Try again" a new task comes — read again,
+   or **ask the person what it says** and type their answer.
+3. **Ask the person** — `captcha ask-human` brings the window to front (headed only).
 4. **Solver** — `captcha solve` (needs the optional `playwright-captcha` dep, and an
    API key in config for the paid path). Off by default.
 
@@ -250,8 +273,9 @@ the user namespaces Chromium's sandbox needs; Playwright does the same).
   `--user-agent` / `--window-size` in `BROWSER_SKILL_ARGS` override these.
 - **Still visible to sites:** the data-centre IP, a software GPU (WebGL renderer
   `SwiftShader`), few fonts, UTC time zone. Some sites still answer with a bot page
-  or a captcha; with no window nobody can solve it — tell the person instead of
-  working around it: a desktop browser (the Mac) is the way there.
+  or a captcha. A captcha: go down the Captcha ladder (`captcha click`, then a
+  task from a `screenshot` — send the person the screenshot and type their answer).
+  A bot page (403) with no captcha: tell the person; the Mac is the way there.
 - **The browser died at start?** Its own output is in `$TMPDIR/browser-skill/browser.log`,
   and the `launch` error prints its last lines (missing libraries → install them:
   `<venv>/bin/python -m patchright install-deps chromium`; killed → out of memory:
