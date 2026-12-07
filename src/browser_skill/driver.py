@@ -106,6 +106,37 @@ _LINUX_NAMES = {
 }
 
 
+def is_installed(app: str) -> bool:
+    """`app` is on this machine: a macOS .app bundle, or a Linux executable."""
+    if os.path.sep in app:
+        return os.access(app, os.X_OK)
+    if sys.platform == "darwin":
+        return any(os.path.isdir(os.path.join(d, f"{app}.app"))
+                   for d in ("/Applications", os.path.expanduser("~/Applications")))
+    return any(shutil.which(n) for n in _LINUX_NAMES.get(app, [app]))
+
+
+def pick_browser(cfg: dict, asked: str | None, last: str | None) -> tuple[str, str]:
+    """Which configured browser to launch, and why. Asked by name > the one used
+    last (if still installed) > `default_browser` set in the config > the first
+    installed in the config's order. Linux with none installed: `chromium`
+    (Patchright's own Chromium is downloaded for it)."""
+    browsers = cfg["browsers"]
+    if asked:
+        return asked, "asked"
+    if last in browsers and is_installed(browsers[last]["app"]):
+        return last, "used last"
+    if cfg.get("default_browser"):
+        return cfg["default_browser"], "config default"
+    for name, b in browsers.items():
+        if is_installed(b["app"]):
+            return name, "first installed"
+    if sys.platform.startswith("linux") and "chromium" in browsers:
+        return "chromium", "none installed: Patchright's Chromium"
+    raise RuntimeError("no browser found: install Google Chrome or Chromium "
+                       f"(looked for {[b['app'] for b in browsers.values()]})")
+
+
 def linux_executable(app: str) -> str:
     """The executable of `app` on Linux: a path as is, a known name found on
     PATH, else Patchright's own Chromium (installed on first use)."""

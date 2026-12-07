@@ -25,9 +25,9 @@ small auto-managed daemon holds the live browser session, so commands share stat
 ## First: attach
 
 ```bash
-browser launch            # the browser used last (else the config default)
+browser launch            # no name needed: picks one (see below)
 browser launch chrome     # pick a browser: yandex | chrome | chromium | brave | edge
-browser launch --list
+browser launch --list     # configured browsers, marks the ones not installed
 ```
 
 `launch` starts a **separate browser instance on a dedicated profile**
@@ -40,9 +40,12 @@ it's signed out** — the user signs in once; sessions then persist, so it's
 "them" from then on. If a task needs a login the profile doesn't have yet, tell the
 user to log in once in that window.
 
-**Bare `launch` reopens the last browser.** Logins live in one profile; a bare
-`launch` picks the profile used last, so it never swaps the logged-in one for an
-empty one. The output names the browser it opened.
+**Bare `launch` picks the browser itself**, in this order: the one used last (if still
+installed — logins live in its profile, so it never swaps them for an empty one) →
+`default_browser` if set in `~/.browser-skill/config.json` → the first installed of
+Chrome, Chromium, Yandex, Brave, Edge → on Linux with none installed, Patchright's
+own Chromium (`chromium`). The output names the browser and why, e.g.
+`launched: chrome (first installed)`. Give a name only to switch browsers.
 
 **A new profile starts set up, not bare.** On the first `launch` of a profile the
 skill writes its settings before the browser opens:

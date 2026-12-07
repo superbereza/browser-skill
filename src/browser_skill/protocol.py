@@ -23,13 +23,14 @@ LOG_PATH = RUNTIME_DIR / "daemon.log"
 
 # macOS app names per browser key. Extend in ~/.browser-skill/config.json.
 DEFAULT_CONFIG = {
-    "default_browser": "yandex",
+    # None: pick the first installed of AUTO_ORDER (driver.pick_browser).
+    "default_browser": None,
     "port": 9222,
     "idle_minutes": 15,
     "browsers": {
-        "yandex": {"app": "Yandex"},
         "chrome": {"app": "Google Chrome"},
         "chromium": {"app": "Chromium"},
+        "yandex": {"app": "Yandex"},
         "brave": {"app": "Brave Browser"},
         "edge": {"app": "Microsoft Edge"},
     },
