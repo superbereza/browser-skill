@@ -13,7 +13,7 @@ from . import protocol
 USAGE = """browser — drive your own browser as you
 
 Session:   launch [name] [--port N] [--profile DIR] | launch --list   (no name: the last one used)
-           profile setup [name] [--from DIR] [--defaults-only]
+           profile setup|reset [name] [--from DIR] [--defaults-only]
            stop | quit | status | tabs | tab <idx|url-substr>
 Look:      snapshot | text [ref] | html [ref] | screenshot [path] [--full]
 Navigate:  goto <url> | back | forward | reload

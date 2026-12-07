@@ -66,6 +66,15 @@ browser profile setup chrome --defaults-only
 browser profile setup chrome --from "<path to a profile's Default dir>"
 ```
 
+Start a profile over (signed out, set up as new). The old profile is **moved
+aside**, not deleted — the output prints where; move it back to restore its logins.
+Ask the user before a reset: it signs them out of every site in that profile.
+
+```bash
+browser quit
+browser profile reset chrome
+```
+
 ## The loop
 
 ```bash
@@ -83,7 +92,7 @@ Add `--no-snap` when you don't need it (saves tokens).
 
 | Group | Commands |
 |---|---|
-| Session | `launch [name] [--port N] [--profile DIR]` · `profile setup [name] [--from DIR] [--defaults-only]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
+| Session | `launch [name] [--port N] [--profile DIR]` · `profile setup\|reset [name] [--from DIR] [--defaults-only]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
 | Look | `snapshot` · `text [ref]` (innerText) · `html [ref]` · `screenshot [path] [--full]` |
 | Navigate | `goto <url>` · `back` · `forward` · `reload` |
 | Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |

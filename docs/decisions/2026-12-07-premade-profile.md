@@ -20,6 +20,8 @@ logins were in `chrome`, so a session came up signed out.
   refuses while a live browser holds the profile (`SingletonLock` with a live pid).
 - Chrome resets `intl.accept_languages` from the UI locale on every start, so the
   languages are kept in `<profile>/browser-skill.json` and passed as `--accept-lang`.
+- `profile reset` starts a profile over: the old directory is renamed to
+  `<profile>.old-<time>` (never deleted — it holds logins), a fresh one is set up.
 - A bare `launch` opens the browser used last (`~/.browser-skill/state.json`).
 
 ## Not done, and why

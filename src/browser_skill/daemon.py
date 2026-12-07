@@ -288,9 +288,10 @@ class Daemon:
     def _cmd_profile(self, a: dict) -> dict:
         """`profile setup [name] [--from DIR] [--defaults-only]`: write the agent
         defaults and the user's non-personal settings into a profile (kept
-        logins stay). The browser on it must be closed (`browser quit`)."""
-        if a.get("sub") != "setup":
-            return {"ok": False, "error": "usage: profile setup [name] [--from DIR] [--defaults-only]"}
+        logins stay). `profile reset [name]`: move the profile aside and start
+        a fresh, set-up one. The browser on it must be closed (`browser quit`)."""
+        if a.get("sub") not in ("setup", "reset"):
+            return {"ok": False, "error": "usage: profile setup|reset [name] [--from DIR] [--defaults-only]"}
         name = a.get("name") or protocol.last_browser() or self.cfg["default_browser"]
         b = self.cfg["browsers"].get(name)
         if not b:
@@ -298,8 +299,12 @@ class Daemon:
         profile_dir = a.get("profile") or str(protocol.CONFIG_DIR / "profiles" / name)
         if self.page is not None and self.profile_dir == profile_dir:
             return {"ok": False, "error": "the browser is open on this profile; run `browser quit` first"}
-        notes = profile.setup(profile_dir, b["app"], source=a.get("from"),
-                              copy_from_user=not a.get("defaults_only"))
+        if a["sub"] == "reset":
+            notes = profile.reset(profile_dir, b["app"],
+                                  copy_from_user=not a.get("defaults_only"))
+        else:
+            notes = profile.setup(profile_dir, b["app"], source=a.get("from"),
+                                  copy_from_user=not a.get("defaults_only"))
         return {"ok": True, "output": f"{name} ({profile_dir}):\n- " + "\n- ".join(notes)}
 
     def _cmd_status(self) -> dict:

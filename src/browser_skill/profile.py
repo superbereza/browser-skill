@@ -203,3 +203,18 @@ def setup(profile_dir: str, app: str, source: str | None = None,
     tmp.write_text(json.dumps(prefs))
     os.replace(tmp, prefs_path)
     return notes
+
+
+def reset(profile_dir: str, app: str, copy_from_user: bool = True) -> list[str]:
+    """Start the profile over: the old one is moved aside (its logins are not
+    lost — move it back to restore), a fresh one is set up in its place."""
+    if is_running(profile_dir):
+        raise RuntimeError(f"the browser is running on {profile_dir}; "
+                           "run `browser quit` first")
+    notes = []
+    if os.path.exists(profile_dir):
+        import time
+        backup = f"{profile_dir.rstrip(os.sep)}.old-{time.strftime('%Y%m%d-%H%M%S')}"
+        os.rename(profile_dir, backup)
+        notes.append(f"old profile (with its logins) moved to {backup}")
+    return notes + setup(profile_dir, app, copy_from_user=copy_from_user)
