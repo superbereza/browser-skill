@@ -240,9 +240,19 @@ the user namespaces Chromium's sandbox needs; Playwright does the same).
 - **Extra flags:** `BROWSER_SKILL_ARGS="--proxy-server=socks5://127.0.0.1:1080 --lang=ru-RU"`,
   set for the `launch` that starts the browser. To change flags, `browser quit` first.
 - **No live window:** look with `snapshot`, `text` and `screenshot` (read the PNG).
-- **Headless walls:** a headless browser says `HeadlessChrome` in its User-Agent,
-  and some sites refuse it or answer with a bot page (403). If you hit one, tell the
-  person instead of working around it: a desktop browser (the Mac) is the way there.
+- **Looks like a laptop, not a bot:** headless, the skill sets a Full HD laptop
+  screen (1920×1080, a 32 px top panel, the window maximized under it) and a normal
+  `Chrome/<major>` User-Agent instead of `HeadlessChrome` (major taken from
+  `<browser> --version`). Client hints (`Sec-CH-UA`) are already honest. Your own
+  `--user-agent` / `--window-size` in `BROWSER_SKILL_ARGS` override these.
+- **Still visible to sites:** the data-centre IP, a software GPU (WebGL renderer
+  `SwiftShader`), few fonts, UTC time zone. Some sites still answer with a bot page
+  or a captcha; with no window nobody can solve it — tell the person instead of
+  working around it: a desktop browser (the Mac) is the way there.
+- **The browser died at start?** Its own output is in `$TMPDIR/browser-skill/browser.log`,
+  and the `launch` error prints its last lines (missing libraries → install them:
+  `<venv>/bin/python -m patchright install-deps chromium`; killed → out of memory:
+  Chromium needs ~250 MB plus 100–300 MB per tab).
 - **Secrets in snapshots:** a snapshot prints the values of text fields, and a
   password field that is not `type=password` shows the password. Fill secrets from a
   file in a script (`connect_over_cdp` on the debug port) and do not take a snapshot
