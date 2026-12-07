@@ -41,6 +41,8 @@ def launch_instance(app: str, port: int, profile_dir: str, restore: bool = False
              "--no-first-run", "--no-default-browser-check"]
     if restore:
         flags.append("--restore-last-session")
+    from .profile import launch_flags
+    flags += launch_flags(profile_dir)
     # Extra browser flags, e.g. a proxy: BROWSER_SKILL_ARGS="--proxy-server=socks5://127.0.0.1:1080".
     flags += shlex.split(os.environ.get("BROWSER_SKILL_ARGS", ""))
     if sys.platform.startswith("linux"):

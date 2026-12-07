@@ -31,6 +31,8 @@ The pieces:
 - **Snapshot** — Playwright's `aria_snapshot` plus `[ref=eN]` refs; click/type by
   ref, falling back to CSS selectors, pixel coordinates, and JS.
 - **Profile** — a dedicated profile you sign into once; sessions persist across runs.
+  A new profile starts set up for an agent (downloads, no prompts, your languages),
+  with nothing personal copied.
 - **Recording** — `browser record start|stop` writes every XHR/fetch the frontend
   makes (headers and bodies) to JSONL, to learn a web app's API before automating it.
 - **Captcha** — detected deterministically; the agent works through it with the

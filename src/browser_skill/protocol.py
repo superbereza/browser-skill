@@ -14,6 +14,7 @@ import tempfile
 CONFIG_DIR = pathlib.Path(os.path.expanduser("~/.browser-skill"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
 TELEMETRY_FILE = CONFIG_DIR / "captcha.log"
+STATE_FILE = CONFIG_DIR / "state.json"
 
 RUNTIME_DIR = pathlib.Path(tempfile.gettempdir()) / "browser-skill"
 SOCKET_PATH = RUNTIME_DIR / "daemon.sock"
@@ -35,6 +36,23 @@ DEFAULT_CONFIG = {
     # captcha solver (tier 3) — off until a key is set
     "captcha": {"solver_service": "2captcha", "solver_api_key": None},
 }
+
+
+def last_browser() -> str | None:
+    """The browser `launch` used last: a bare `launch` reopens it, so the
+    profile with the logins isn't swapped for an empty one."""
+    try:
+        return json.loads(STATE_FILE.read_text()).get("last_browser")
+    except Exception:
+        return None
+
+
+def remember_browser(name: str) -> None:
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        STATE_FILE.write_text(json.dumps({"last_browser": name}))
+    except Exception:
+        pass
 
 
 def load_config() -> dict:
