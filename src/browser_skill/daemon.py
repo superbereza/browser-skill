@@ -13,7 +13,7 @@ import socket
 import sys
 import time
 
-from . import captcha, driver, protocol, recorder
+from . import captcha, driver, profile, protocol, recorder
 from . import snapshot as snap
 
 _ACCEPT_POLL = 30  # seconds; also the idle-check granularity
@@ -222,6 +222,11 @@ class Daemon:
             return self._cmd_launch(a)
         if cmd == "status":
             return self._cmd_status()
+        if cmd == "profile":  # works without a browser: it must be closed anyway
+            try:
+                return self._cmd_profile(a)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
 
         if self.page is None and self.context is not None:
             # The last tab was closed (by close-tab or by the person): reuse
@@ -255,19 +260,47 @@ class Daemon:
     def _cmd_launch(self, a: dict) -> dict:
         if a.get("list"):
             return {"ok": True, "output": "\n".join(self.cfg["browsers"].keys())}
-        name = a.get("name") or self.cfg["default_browser"]
+        name = a.get("name") or protocol.last_browser() or self.cfg["default_browser"]
         b = self.cfg["browsers"].get(name)
         if not b:
             return {"ok": False, "error": f"unknown browser '{name}'. "
                     f"configured: {list(self.cfg['browsers'])}"}
         port = int(a.get("port") or self.cfg["port"])
         profile_dir = a.get("profile") or str(protocol.CONFIG_DIR / "profiles" / name)
+        notes = []
+        # A new profile starts configured, not bare (see profile.py).
+        if profile.is_new(profile_dir) and not profile.is_running(profile_dir):
+            try:
+                notes = profile.setup(profile_dir, b["app"])
+            except Exception as e:  # never block a launch on it
+                notes = [f"profile setup skipped: {e}"]
         os.makedirs(profile_dir, exist_ok=True)
         self.app = b["app"]
         self.profile_dir = profile_dir
         action, note = driver.ensure_browser(self.app, port, profile_dir)
         self._attach(port)
-        return self._snap_reply(output=f"{action}: {note}; attached {self.page.url}", a=a)
+        protocol.remember_browser(name)
+        out = f"{action}: {name} — {note}; attached {self.page.url}"
+        if notes:
+            out += "\nnew profile set up: " + "; ".join(notes)
+        return self._snap_reply(output=out, a=a)
+
+    def _cmd_profile(self, a: dict) -> dict:
+        """`profile setup [name] [--from DIR] [--defaults-only]`: write the agent
+        defaults and the user's non-personal settings into a profile (kept
+        logins stay). The browser on it must be closed (`browser quit`)."""
+        if a.get("sub") != "setup":
+            return {"ok": False, "error": "usage: profile setup [name] [--from DIR] [--defaults-only]"}
+        name = a.get("name") or protocol.last_browser() or self.cfg["default_browser"]
+        b = self.cfg["browsers"].get(name)
+        if not b:
+            return {"ok": False, "error": f"unknown browser '{name}'"}
+        profile_dir = a.get("profile") or str(protocol.CONFIG_DIR / "profiles" / name)
+        if self.page is not None and self.profile_dir == profile_dir:
+            return {"ok": False, "error": "the browser is open on this profile; run `browser quit` first"}
+        notes = profile.setup(profile_dir, b["app"], source=a.get("from"),
+                              copy_from_user=not a.get("defaults_only"))
+        return {"ok": True, "output": f"{name} ({profile_dir}):\n- " + "\n- ".join(notes)}
 
     def _cmd_status(self) -> dict:
         if self.page is None:

@@ -12,7 +12,8 @@ from . import protocol
 
 USAGE = """browser — drive your own browser as you
 
-Session:   launch [name] [--port N] [--profile DIR] | launch --list
+Session:   launch [name] [--port N] [--profile DIR] | launch --list   (no name: the last one used)
+           profile setup [name] [--from DIR] [--defaults-only]
            stop | quit | status | tabs | tab <idx|url-substr>
 Look:      snapshot | text [ref] | html [ref] | screenshot [path] [--full]
 Navigate:  goto <url> | back | forward | reload
@@ -49,12 +50,15 @@ POSITIONALS = {
     "screenshot": ["path"],
     "captcha": ["sub"],
     "record": ["sub"],
+    "profile": ["sub", "name"],
 }
 
 # flags that consume the next token as their value
 _VALUE_FLAGS = {"selector", "profile", "method", "message", "port", "for",
-                "timeout", "text", "policy", "path", "url", "filter"}
-_BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all", "sticky"}
+                "timeout", "text", "policy", "path", "url", "filter",
+                "from"}
+_BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all", "sticky",
+               "defaults-only"}
 _PAIR_FLAGS = {"at", "offset"}
 
 

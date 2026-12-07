@@ -25,7 +25,7 @@ small auto-managed daemon holds the live browser session, so commands share stat
 ## First: attach
 
 ```bash
-browser launch            # default browser (config)
+browser launch            # the browser used last (else the config default)
 browser launch chrome     # pick a browser: yandex | chrome | chromium | brave | edge
 browser launch --list
 ```
@@ -39,6 +39,32 @@ user's normal browser and **never touches it** — no restart, nothing closed.
 it's signed out** — the user signs in once; sessions then persist, so it's
 "them" from then on. If a task needs a login the profile doesn't have yet, tell the
 user to log in once in that window.
+
+**Bare `launch` reopens the last browser.** Logins live in one profile; a bare
+`launch` picks the profile used last, so it never swaps the logged-in one for an
+empty one. The output names the browser it opened.
+
+**A new profile starts set up, not bare.** On the first `launch` of a profile the
+skill writes its settings before the browser opens:
+
+- agent defaults: downloads go to `~/Downloads` without a prompt; no password
+  manager, autofill or translate prompts; popups and multiple downloads allowed;
+  notifications and geolocation blocked; no welcome page;
+- non-personal settings of the user's **own** profile of that browser on this
+  machine, by an allow-list only: languages (also sent to sites as
+  `Accept-Language`), spellcheck, fonts, zoom, toolbar look, accessibility.
+  **Nothing personal is read:** no account, sync, cookies, history, passwords,
+  autofill, bookmarks, per-site exceptions or extensions.
+
+Apply the same to an existing profile (its logins stay) — the browser on it must be
+closed first:
+
+```bash
+browser quit
+browser profile setup chrome            # defaults + the user's non-personal settings
+browser profile setup chrome --defaults-only
+browser profile setup chrome --from "<path to a profile's Default dir>"
+```
 
 ## The loop
 
@@ -57,7 +83,7 @@ Add `--no-snap` when you don't need it (saves tokens).
 
 | Group | Commands |
 |---|---|
-| Session | `launch [name] [--port N] [--profile DIR]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
+| Session | `launch [name] [--port N] [--profile DIR]` · `profile setup [name] [--from DIR] [--defaults-only]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
 | Look | `snapshot` · `text [ref]` (innerText) · `html [ref]` · `screenshot [path] [--full]` |
 | Navigate | `goto <url>` · `back` · `forward` · `reload` |
 | Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
