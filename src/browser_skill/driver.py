@@ -19,6 +19,10 @@ import sys
 import time
 import urllib.request
 
+from .protocol import RUNTIME_DIR
+
+BROWSER_LOG = RUNTIME_DIR / "browser.log"  # the Linux browser's own output
+
 
 def _http_ok(port: int) -> bool:
     """True if a debuggable browser is listening on the CDP port."""
@@ -50,16 +54,46 @@ def launch_instance(app: str, port: int, profile_dir: str, restore: bool = False
         # executable directly, headless when there is no display, detached so
         # it outlives the daemon like the macOS instance does.
         if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-            flags.append("--headless=new")
+            exe = linux_executable(app)
+            # first, so a person's own --user-agent / --window-size from
+            # BROWSER_SKILL_ARGS wins (Chromium takes the last of a switch)
+            flags[:0] = ["--headless=new", *headless_flags(exe)]
         # Ubuntu 23.10+ forbids the user namespaces Chromium's sandbox needs
         # (AppArmor); Playwright launches it without the sandbox too.
         flags.append("--no-sandbox")
-        subprocess.Popen([linux_executable(app), *flags, "about:blank"],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+        # Its output goes to a log: a browser that dies at start (missing
+        # libraries, out of memory) says why there, see ensure_browser.
+        BROWSER_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(BROWSER_LOG, "w") as log:
+            subprocess.Popen([linux_executable(app), *flags, "about:blank"],
+                             stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             start_new_session=True)
         return
     args = ["open", "-na", app, "--args", *flags, "about:blank"]
     subprocess.run(args, capture_output=True, text=True, timeout=20)
+
+
+# A browser without a window looks like a laptop's, not a bot's: the stock
+# headless one says "HeadlessChrome" in its User-Agent and has an 800x600
+# screen with no taskbar. Client hints (Sec-CH-UA) are already honest.
+HEADLESS_SCREEN = (1920, 1080)   # a Full HD laptop
+HEADLESS_TOP_BAR = 32            # the desktop's top panel (GNOME)
+
+
+def headless_flags(exe: str) -> list[str]:
+    w, h = HEADLESS_SCREEN
+    flags = [f"--window-size={w},{h - HEADLESS_TOP_BAR}",
+             f"--screen-info={{{w}x{h} workAreaTop={HEADLESS_TOP_BAR}}}"]
+    try:  # "Chromium 140.0.7339.16" / "Google Chrome 140.0.7339.16"
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True,
+                             timeout=20).stdout
+        major = next(t for t in out.split() if t[:1].isdigit()).split(".")[0]
+        # Chrome's own reduced form: only the major version is real
+        flags.append("--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                     f"(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36")
+    except Exception:
+        pass  # keep the stock User-Agent rather than invent a version
+    return flags
 
 
 # Executables of the configured app names on Linux.
@@ -103,7 +137,14 @@ def ensure_browser(app: str, port: int, profile_dir: str) -> tuple[str, str]:
         if _http_ok(port):
             return "launched", f"{app} on :{port} (profile {profile_dir})"
         time.sleep(0.5)
-    raise RuntimeError(f"{app} did not expose debug port :{port} within 30s")
+    msg = f"{app} did not expose debug port :{port} within 30s"
+    try:
+        tail = BROWSER_LOG.read_text(errors="replace").strip().splitlines()[-15:]
+        if tail:
+            msg += f"; its last output ({BROWSER_LOG}):\n" + "\n".join(tail)
+    except Exception:
+        pass
+    raise RuntimeError(msg)
 
 
 def ensure_window(port: int) -> bool:
