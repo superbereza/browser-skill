@@ -48,11 +48,17 @@ _ORDER = ["passed", "challenge", "checkbox", "invisible"]  # what to report firs
 
 
 def _visible_box(frame):
-    """The frame's box on the page if it is shown at a usable size, else None."""
+    """The frame's box on the page if it is shown at a usable size, else None.
+    An invisible captcha keeps its task frame ready but parked off-screen
+    (SmartCaptcha: at -10000,-10000), so the box must reach into the viewport."""
     try:
         el = frame.frame_element()
         box = el.bounding_box()
-        if box and box["width"] >= 30 and box["height"] >= 30 and el.is_visible():
+        if not (box and box["width"] >= 30 and box["height"] >= 30 and el.is_visible()):
+            return None
+        vw, vh = frame.page.evaluate("[innerWidth, innerHeight]")
+        if (box["x"] + box["width"] > 0 and box["y"] + box["height"] > 0
+                and box["x"] < vw and box["y"] < vh):
             return box
     except Exception:
         pass
