@@ -8,7 +8,7 @@
     {
       "name": "browser",
       "description": "Drive a real browser from a coding agent — a CLI over a persistent Playwright daemon; CLI + skill",
-      "version": "0.10.1",
+      "version": "0.11.0",
       "source": "./"
     }
   ]

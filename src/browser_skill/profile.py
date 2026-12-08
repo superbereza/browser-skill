@@ -218,3 +218,43 @@ def reset(profile_dir: str, app: str, copy_from_user: bool = True) -> list[str]:
         os.rename(profile_dir, backup)
         notes.append(f"old profile (with its logins) moved to {backup}")
     return notes + setup(profile_dir, app, copy_from_user=copy_from_user)
+
+
+# ---- cookies: carry one site's sign-in (e.g. a Yandex account) to another
+# machine's profile. The file is a secret: mode 600, never in git or chat.
+_COOKIE_KEYS = ("name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite")
+
+
+def _matches(domain: str, sites: list[str]) -> bool:
+    d = domain.lstrip(".")
+    return any(d == s or d.endswith("." + s) for s in (x.strip().lstrip(".") for x in sites) if s)
+
+
+def export_cookies(context, sites: list[str], path: str | None = None) -> tuple[str, list[str]]:
+    """Write the cookies of `sites` (and their subdomains) to a 600 file.
+    Returns the path and the cookie names (never the values)."""
+    import time
+    cookies = [{k: c[k] for k in _COOKIE_KEYS if k in c}
+               for c in context.cookies() if _matches(c["domain"], sites)]
+    if not cookies:
+        raise RuntimeError(f"no cookies for {sites} in this browser")
+    if not path:
+        d = pathlib.Path(os.path.expanduser("~/.browser-skill/cookies"))
+        d.mkdir(parents=True, exist_ok=True)
+        os.chmod(d, 0o700)
+        path = str(d / f"{'+'.join(sites)}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(cookies, f)
+    os.chmod(path, 0o600)
+    return path, sorted({f"{c['domain']}:{c['name']}" for c in cookies})
+
+
+def import_cookies(context, path: str) -> list[str]:
+    """Add the cookies of an exported file to the attached browser, replacing
+    same-named ones. Returns their names."""
+    cookies = json.loads(pathlib.Path(path).expanduser().read_text())
+    for c in cookies:
+        context.clear_cookies(name=c["name"], domain=c["domain"], path=c.get("path", "/"))
+    context.add_cookies(cookies)
+    return sorted({f"{c['domain']}:{c['name']}" for c in cookies})

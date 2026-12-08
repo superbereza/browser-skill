@@ -69,6 +69,19 @@ browser profile setup chrome --defaults-only
 browser profile setup chrome --from "<path to a profile's Default dir>"
 ```
 
+**Carry one site's sign-in to another machine** (e.g. a Yandex account, which
+SmartCaptcha trusts: signed in → no task, fresh profile → a task):
+
+```bash
+browser profile export-cookies --site yandex.ru        # → ~/.browser-skill/cookies/<site>-<time>.json, mode 600
+browser profile import-cookies --path <file>           # into the attached browser, same-named replaced
+```
+
+The file **is the sign-in** — a secret: mode 600, copy it with `scp`, never put it in
+git, chat or a screenshot. Export from a dedicated agent account, never the person's
+own. A site whose session has no cookies (e.g. the 1C web client keeps it in the open
+tab) can't be carried this way — keep that tab open instead.
+
 Start a profile over (signed out, set up as new). The old profile is **moved
 aside**, not deleted — the output prints where; move it back to restore its logins.
 Ask the user before a reset: it signs them out of every site in that profile.
@@ -95,7 +108,7 @@ Add `--no-snap` when you don't need it (saves tokens).
 
 | Group | Commands |
 |---|---|
-| Session | `launch [name] [--port N] [--profile DIR]` · `profile setup\|reset [name] [--from DIR] [--defaults-only]` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
+| Session | `launch [name] [--port N] [--profile DIR]` · `profile setup\|reset [name] [--from DIR] [--defaults-only]` · `profile export-cookies --site D` · `profile import-cookies --path F` · `stop` (daemon only, browser stays) · `quit` (daemon + browser) · `status` · `tabs` · `tab <idx\|url-substr>` |
 | Look | `snapshot` · `text [ref]` (innerText) · `html [ref]` · `screenshot [path] [--full]` |
 | Navigate | `goto <url>` · `back` · `forward` · `reload` |
 | Act | `click <ref>` · `type <ref> <text…>` `[--instant]` · `type --focused <text…>` (after `click --at`) · `press <key>` · `scroll <down\|up\|ref>` · `hover <ref>` · `select <ref> <value>` |
@@ -276,6 +289,10 @@ the user namespaces Chromium's sandbox needs; Playwright does the same).
   or a captcha. A captcha: go down the Captcha ladder (`captcha click`, then a
   task from a `screenshot` — send the person the screenshot and type their answer).
   A bot page (403) with no captcha: tell the person; the Mac is the way there.
+- **Network changes abort loads** (`ERR_NETWORK_CHANGED`: a CI box whose containers
+  come and go, Wi-Fi). `goto`, `reload` and `new-tab` retry such a load, and reload a
+  page whose iframes (a captcha's) came up as error pages; the reply says so. A box
+  with many short-lived containers is still a poor home for a browser.
 - **The browser died at start?** Its own output is in `$TMPDIR/browser-skill/browser.log`,
   and the `launch` error prints its last lines (missing libraries → install them:
   `<venv>/bin/python -m patchright install-deps chromium`; killed → out of memory:
