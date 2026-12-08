@@ -14,6 +14,7 @@ USAGE = """browser — drive your own browser as you
 
 Session:   launch [name] [--port N] [--profile DIR] | launch --list   (no name: the last one used)
            profile setup|reset [name] [--from DIR] [--defaults-only]
+           profile export-cookies --site DOMAIN[,DOMAIN] [--path FILE] | profile import-cookies --path FILE
            stop | quit | status | tabs | tab <idx|url-substr>
 Look:      snapshot | text [ref] | html [ref] | screenshot [path] [--full]
 Navigate:  goto <url> | back | forward | reload
@@ -56,7 +57,7 @@ POSITIONALS = {
 # flags that consume the next token as their value
 _VALUE_FLAGS = {"selector", "profile", "method", "message", "port", "for",
                 "timeout", "text", "policy", "path", "url", "filter",
-                "from"}
+                "from", "site"}
 _BOOL_FLAGS = {"no-snap", "instant", "full", "list", "all", "sticky",
                "defaults-only", "focused"}
 _PAIR_FLAGS = {"at", "offset"}

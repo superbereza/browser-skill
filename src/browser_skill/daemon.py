@@ -299,8 +299,22 @@ class Daemon:
         defaults and the user's non-personal settings into a profile (kept
         logins stay). `profile reset [name]`: move the profile aside and start
         a fresh, set-up one. The browser on it must be closed (`browser quit`)."""
+        if a.get("sub") in ("export-cookies", "import-cookies"):
+            if self.context is None:
+                return {"ok": False, "error": "not attached — run `launch` first"}
+            if a["sub"] == "export-cookies":
+                if not a.get("site"):
+                    return {"ok": False, "error": "usage: profile export-cookies --site DOMAIN[,DOMAIN] [--path FILE]"}
+                path, names = profile.export_cookies(self.context, a["site"].split(","), a.get("path"))
+                return {"ok": True, "output": f"{len(names)} cookies → {path} (mode 600; a secret: "
+                        f"never in git or chat)\n" + ", ".join(names)}
+            if not a.get("path"):
+                return {"ok": False, "error": "usage: profile import-cookies --path FILE"}
+            names = profile.import_cookies(self.context, a["path"])
+            return {"ok": True, "output": f"{len(names)} cookies imported: " + ", ".join(names)}
         if a.get("sub") not in ("setup", "reset"):
-            return {"ok": False, "error": "usage: profile setup|reset [name] [--from DIR] [--defaults-only]"}
+            return {"ok": False, "error": "usage: profile setup|reset [name] [--from DIR] [--defaults-only] | "
+                    "profile export-cookies --site D | profile import-cookies --path FILE"}
         name, _ = driver.pick_browser(self.cfg, a.get("name"), protocol.last_browser())
         b = self.cfg["browsers"].get(name)
         if not b:
@@ -340,9 +354,37 @@ class Daemon:
         self.page.screenshot(path=path, full_page=bool(a.get("full")))
         return {"ok": True, "output": path}
 
+    # Chromium aborts loads when the machine's network interfaces change
+    # (ERR_NETWORK_CHANGED): Wi-Fi on a laptop, or a CI box whose containers
+    # come and go every few seconds. A load is retried; so is a page whose
+    # iframes (a captcha's) came up as error pages.
+    _NAV_TRIES = 4
+
+    def _load(self, go) -> str:
+        note, first = "", go
+        for i in range(self._NAV_TRIES):
+            try:
+                go()
+            except Exception as e:
+                if "ERR_NETWORK_CHANGED" not in str(e) or i == self._NAV_TRIES - 1:
+                    raise
+                note = f" (network changed; loaded on try {i + 2})"
+                time.sleep(1)
+                go = first  # the page may still be the previous one: repeat the load
+                continue
+            broken = [f for f in self.page.frames[1:] if f.url.startswith("chrome-error://")]
+            if not broken or i == self._NAV_TRIES - 1:
+                if broken:
+                    note += f" ({len(broken)} iframe(s) failed to load)"
+                return note
+            note = f" ({len(broken)} iframe(s) failed; reloaded, try {i + 2})"
+            time.sleep(1)
+            go = self.page.reload
+        return note
+
     def _cmd_goto(self, a: dict) -> dict:
-        self.page.goto(a["url"])
-        return self._snap_reply(output=f"at {self.page.url}", a=a)
+        note = self._load(lambda: self.page.goto(a["url"]))
+        return self._snap_reply(output=f"at {self.page.url}{note}", a=a)
 
     def _cmd_back(self, a: dict) -> dict:
         self.page.go_back()
@@ -353,8 +395,8 @@ class Daemon:
         return self._snap_reply(a=a)
 
     def _cmd_reload(self, a: dict) -> dict:
-        self.page.reload()
-        return self._snap_reply(a=a)
+        note = self._load(self.page.reload)
+        return self._snap_reply(output=note.strip() or None, a=a)
 
     def _cmd_click(self, a: dict) -> dict:
         if a.get("at"):
@@ -444,9 +486,10 @@ class Daemon:
     def _cmd_new_tab(self, a: dict) -> dict:
         self.page = self.context.new_page()
         self._wire_dialogs(self.page)
+        note = ""
         if a.get("url"):
-            self.page.goto(a["url"])
-        return self._snap_reply(a=a)
+            note = self._load(lambda: self.page.goto(a["url"]))
+        return self._snap_reply(output=note.strip() or None, a=a)
 
     def _cmd_close_tab(self, a: dict) -> dict:
         pages = self.context.pages
