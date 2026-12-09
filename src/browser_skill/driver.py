@@ -47,8 +47,13 @@ def launch_instance(app: str, port: int, profile_dir: str, restore: bool = False
         flags.append("--restore-last-session")
     from .profile import launch_flags
     flags += launch_flags(profile_dir)
+    # Chromium builds cut the language list to one (navigator.languages =
+    # ['ru-RU'], Accept-Language "ru-RU,ru;q=0.9"); a person's Chrome sends
+    # the whole list, so a cut one sets the agent apart.
+    flags.append("--disable-features=" + ",".join(FULL_LANGUAGES))
     # Extra browser flags, e.g. a proxy: BROWSER_SKILL_ARGS="--proxy-server=socks5://127.0.0.1:1080".
     flags += shlex.split(os.environ.get("BROWSER_SKILL_ARGS", ""))
+    flags = merge_disable_features(flags)
     if sys.platform.startswith("linux"):
         # A server has no `open` and usually no display: run the browser's
         # executable directly, headless when there is no display, detached so
@@ -71,6 +76,27 @@ def launch_instance(app: str, port: int, profile_dir: str, restore: bool = False
         return
     args = ["open", "-na", app, "--args", *flags, "about:blank"]
     subprocess.run(args, capture_output=True, text=True, timeout=20)
+
+
+FULL_LANGUAGES = ["ReduceAcceptLanguage", "ReduceAcceptLanguageHTTP"]
+
+
+def merge_disable_features(flags: list[str]) -> list[str]:
+    """Chromium honours only one --disable-features: join them all into one,
+    in place of the first, so a person's own (BROWSER_SKILL_ARGS) is kept."""
+    key = "--disable-features="
+    names: list[str] = []
+    for f in flags:
+        if f.startswith(key):
+            names += [n for n in f[len(key):].split(",") if n and n not in names]
+    out, done = [], False
+    for f in flags:
+        if not f.startswith(key):
+            out.append(f)
+        elif not done:
+            out.append(key + ",".join(names))
+            done = True
+    return out
 
 
 # A browser without a window looks like a laptop's, not a bot's: the stock
