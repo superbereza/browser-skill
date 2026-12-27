@@ -263,7 +263,9 @@ browser record stop                           # closes the file, prints top endp
 
 Before working with a known site, check [`site-guides/`](site-guides/) — short notes
 on the non-obvious bits (URL formulas, async timing, where a `ref` won't click, popups
-to dismiss). Currently: `airbnb`, `aviasales`, `chatgpt`. Add one when you learn
+to dismiss). Currently: `airbnb`, `aviasales`, `chatgpt`, `apteka-ru`, `invitro`, `kdl`, `smartmed` (МЕДСИ), `gosuslugi`.
+General catch on Russian sites: SMS codes split into several one-digit fields — focus the first and
+`browser type --focused <code>`; numeric code fields drop a leading zero when typed by ref. Add one when you learn
 something about a site that the snapshot can't tell you.
 
 ## Linux (servers)
