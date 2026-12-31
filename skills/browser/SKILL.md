@@ -34,6 +34,15 @@ browser launch --list     # configured browsers, marks the ones not installed
 (`~/.browser-skill/profiles/<browser>`) and attaches to it. It runs **alongside** the
 user's normal browser and **never touches it** — no restart, nothing closed.
 
+**Two browsers side by side:** each browser gets its own debug port. `launch` only
+attaches to a port whose browser runs on *this* profile; if the default port (9222)
+belongs to another browser, it finds this profile's instance on a nearby port or starts
+it on a free one, and says so (`:9222 belongs to another browser`). Read the `launch`
+line before acting: it names the browser, port and the tab it attached to. Switching
+with `launch <name>` moves every following command to that browser — when one tab must
+not be disturbed (a long transfer, a form half filled), run `browser tabs` before any
+`goto`/`reload` and make sure the active tab is the one you mean.
+
 **Dedicated profile, not the default one:** the default profile can't be CDP-attached
 (a deliberate browser-security limit), so the skill uses a dedicated one. **First run
 it's signed out** — the user signs in once; sessions then persist, so it's
