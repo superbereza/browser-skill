@@ -286,7 +286,7 @@ class Daemon:
         os.makedirs(profile_dir, exist_ok=True)
         self.app = b["app"]
         self.profile_dir = profile_dir
-        action, note = driver.ensure_browser(self.app, port, profile_dir)
+        action, note, port = driver.ensure_browser(self.app, port, profile_dir)
         self._attach(port)
         protocol.remember_browser(name)
         out = f"{action}: {name} ({why}) — {note}; attached {self.page.url}"

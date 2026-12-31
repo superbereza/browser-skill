@@ -182,17 +182,51 @@ def linux_executable(app: str) -> str:
     return path
 
 
-def ensure_browser(app: str, port: int, profile_dir: str) -> tuple[str, str]:
-    """Make `app` attachable on `port` with the dedicated profile. Returns (action, note).
+def port_owner(port: int) -> str | None:
+    """Command line of the process listening on `port`, or None if unknown."""
+    try:
+        pid = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+                             capture_output=True, text=True, timeout=5).stdout.split()
+        if not pid:
+            return None
+        return subprocess.run(["ps", "-o", "command=", "-p", pid[0]],
+                              capture_output=True, text=True, timeout=5).stdout.strip() or None
+    except Exception:
+        return None
 
-    action ∈ {"attached", "launched"}. Never restarts the user's main browser.
+
+def _owned_by(cmd: str | None, app: str, profile_dir: str) -> bool | None:
+    """Is the browser behind a debug port this `app` on this profile? None if unknown."""
+    if cmd is None:
+        return None
+    return (f"--user-data-dir={profile_dir}" in cmd
+            or f"--user-data-dir={os.path.realpath(profile_dir)}" in cmd)
+
+
+def ensure_browser(app: str, port: int, profile_dir: str) -> tuple[str, str, int]:
+    """Make `app` attachable with the dedicated profile. Returns (action, note, port).
+
+    action ∈ {"attached", "launched"}. Never restarts the user's main browser and
+    never attaches to a different browser that happens to hold the port: the
+    owner's --user-data-dir must be this profile. Otherwise the instance for this
+    profile is looked up on nearby ports, or launched on the first free one.
     """
-    if _http_ok(port):
-        return "attached", f"already debuggable on :{port}"
+    candidates = [port] + [p for p in range(9222, 9242) if p != port]
+    busy = []
+    for p in candidates:
+        if not _http_ok(p):
+            continue
+        owned = _owned_by(port_owner(p), app, profile_dir)
+        if owned or (owned is None and p == port):
+            return "attached", f"already debuggable on :{p}", p
+        busy.append(p)
+    free = next(p for p in candidates if p not in busy and not _http_ok(p))
+    note = f" (:{port} belongs to another browser)" if port in busy else ""
+    port = free
     launch_instance(app, port, profile_dir)
     for _ in range(60):  # up to 30s
         if _http_ok(port):
-            return "launched", f"{app} on :{port} (profile {profile_dir})"
+            return "launched", f"{app} on :{port} (profile {profile_dir}){note}", port
         time.sleep(0.5)
     msg = f"{app} did not expose debug port :{port} within 30s"
     try:
